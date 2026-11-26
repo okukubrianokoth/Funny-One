@@ -15,7 +15,7 @@ const pauseButton = document.querySelector("#pause-button");
 
 const WIDTH = 800;
 const HEIGHT = 610;
-const GAME_LENGTH = 60;
+const GAME_LENGTH = 360;
 const player = { x: WIDTH / 2, y: 536, width: 106, height: 48, speed: 440 };
 const heldDirections = new Set();
 const particles = [];
@@ -36,15 +36,80 @@ let musicGain;
 let musicTimer;
 let nextMusicTime = 0;
 let musicBeat = 0;
+let musicTrackIndex = 0;
+let beatsOnCurrentTrack = 0;
+let musicPlaylist = [];
+let musicPlaylistPosition = 0;
 let deferredInstallPrompt;
 
-const musicChords = [
-  [130.81, 164.81, 196, 246.94],
-  [110, 130.81, 164.81, 196],
-  [87.31, 130.81, 174.61, 220],
-  [98, 146.83, 196, 220],
+const musicTracks = [
+  {
+    name: "Night Wash",
+    beatLength: 60 / 62,
+    waveform: "sine",
+    chords: [
+      [130.81, 164.81, 196, 246.94],
+      [110, 130.81, 164.81, 196],
+      [87.31, 130.81, 174.61, 220],
+      [98, 146.83, 196, 220],
+    ],
+    melody: [2, 3, 1, 2],
+    pulseEvery: 0,
+  },
+  {
+    name: "Soft Spin",
+    beatLength: 60 / 72,
+    waveform: "triangle",
+    chords: [
+      [146.83, 174.61, 220, 293.66],
+      [130.81, 164.81, 196, 261.63],
+      [110, 146.83, 174.61, 220],
+      [123.47, 146.83, 185, 246.94],
+    ],
+    melody: [0, 2, 3, 1],
+    pulseEvery: 4,
+  },
+  {
+    name: "Bubble Cycle",
+    beatLength: 60 / 84,
+    waveform: "triangle",
+    chords: [
+      [130.81, 155.56, 196, 233.08],
+      [116.54, 138.59, 174.61, 207.65],
+      [103.83, 130.81, 155.56, 196],
+      [116.54, 146.83, 174.61, 220],
+    ],
+    melody: [3, 1, 2, 0],
+    pulseEvery: 2,
+  },
+  {
+    name: "Moonlight Rinse",
+    beatLength: 60 / 56,
+    waveform: "sine",
+    chords: [
+      [123.47, 146.83, 185, 220],
+      [110, 130.81, 164.81, 196],
+      [98, 123.47, 146.83, 185],
+      [110, 138.59, 164.81, 207.65],
+    ],
+    melody: [2, -1, 3, 1],
+    pulseEvery: 0,
+  },
+  {
+    name: "Fresh Fold",
+    beatLength: 60 / 92,
+    waveform: "triangle",
+    chords: [
+      [146.83, 185, 220, 293.66],
+      [130.81, 164.81, 196, 261.63],
+      [164.81, 196, 246.94, 329.63],
+      [110, 146.83, 185, 220],
+    ],
+    melody: [1, 3, 2, 0],
+    pulseEvery: 2,
+  },
 ];
-const musicBeatLength = 60 / 62;
+const MUSIC_TRACK_DURATION = 45;
 
 const isIOS =
   /iphone|ipad|ipod/i.test(navigator.userAgent) ||
@@ -59,6 +124,7 @@ try {
   bestScore = Number(localStorage.getItem("spin-cycle-best") || 0);
 } catch {}
 bestScoreLabel.textContent = String(bestScore).padStart(4, "0");
+updateSoundButtonLabel();
 soundButton.setAttribute("aria-pressed", "false");
 
 function updateTouchAction() {
@@ -72,6 +138,34 @@ function updateTouchAction() {
     state === "playing" ? "Ⅱ" : state === "over" ? "↻" : "▶";
   pauseButton.setAttribute("aria-label", action);
   pauseButton.title = action;
+}
+
+function updateSoundButtonLabel() {
+  const label = soundEnabled
+    ? `Turn music and sound effects off - playing ${musicTracks[musicTrackIndex].name}`
+    : "Turn on soothing music and sound effects";
+  soundButton.setAttribute("aria-label", label);
+  soundButton.title = label;
+}
+
+function shuffleMusicPlaylist(previousTrackIndex) {
+  musicPlaylist = musicTracks.map((_, index) => index);
+  for (let index = musicPlaylist.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [musicPlaylist[index], musicPlaylist[swapIndex]] = [
+      musicPlaylist[swapIndex],
+      musicPlaylist[index],
+    ];
+  }
+  if (musicPlaylist[0] === previousTrackIndex) {
+    [musicPlaylist[0], musicPlaylist[1]] = [
+      musicPlaylist[1],
+      musicPlaylist[0],
+    ];
+  }
+  musicPlaylistPosition = 0;
+  musicTrackIndex = musicPlaylist[0];
+  updateSoundButtonLabel();
 }
 
 updateTouchAction();
@@ -116,6 +210,9 @@ function startShift() {
     items.length = 0;
     particles.length = 0;
     player.x = WIDTH / 2;
+    shuffleMusicPlaylist(musicTrackIndex);
+    musicBeat = 0;
+    beatsOnCurrentTrack = 0;
     state = "playing";
   }
   if (soundEnabled) startInstrumental();
@@ -216,11 +313,17 @@ function playTone(frequency, duration = 0.1, type = "sine") {
   oscillator.stop(audioContext.currentTime + duration);
 }
 
-function scheduleMusicTone(frequency, startTime, duration, volume) {
+function scheduleMusicTone(
+  frequency,
+  startTime,
+  duration,
+  volume,
+  waveform = "sine",
+) {
   const oscillator = audioContext.createOscillator();
   const envelope = audioContext.createGain();
   const attack = Math.min(0.5, duration * 0.3);
-  oscillator.type = "sine";
+  oscillator.type = waveform;
   oscillator.frequency.value = frequency;
   envelope.gain.setValueAtTime(0.0001, startTime);
   envelope.gain.exponentialRampToValueAtTime(volume, startTime + attack);
@@ -236,28 +339,60 @@ function scheduleInstrumental() {
   if (!soundEnabled || !audioContext) return;
   const scheduleUntil = audioContext.currentTime + 0.2;
   while (nextMusicTime < scheduleUntil) {
+    let track = musicTracks[musicTrackIndex];
+    const beatsPerTrack = Math.ceil(MUSIC_TRACK_DURATION / track.beatLength);
+    if (beatsOnCurrentTrack >= beatsPerTrack) {
+      musicPlaylistPosition += 1;
+      if (musicPlaylistPosition === musicPlaylist.length)
+        shuffleMusicPlaylist(musicTrackIndex);
+      else {
+        musicTrackIndex = musicPlaylist[musicPlaylistPosition];
+      }
+      musicBeat = 0;
+      beatsOnCurrentTrack = 0;
+      track = musicTracks[musicTrackIndex];
+      updateSoundButtonLabel();
+    }
+
     const beatInProgression = musicBeat % 16;
     const chordIndex = Math.floor(beatInProgression / 4);
-    const chord = musicChords[chordIndex];
+    const chord = track.chords[chordIndex];
+    const beatsUntilTrackChange =
+      Math.ceil(MUSIC_TRACK_DURATION / track.beatLength) - beatsOnCurrentTrack;
+    const timeUntilTrackChange = beatsUntilTrackChange * track.beatLength;
     if (beatInProgression % 4 === 0) {
       chord.forEach((frequency, index) => {
         scheduleMusicTone(
           frequency,
           nextMusicTime,
-          musicBeatLength * 4,
+          Math.min(track.beatLength * 4, timeUntilTrackChange),
           index === 0 ? 0.009 : 0.006,
+          track.waveform,
         );
       });
     }
-    const melodyNotes = [2, 3, 1, 2];
-    scheduleMusicTone(
-      chord[melodyNotes[beatInProgression % 4]] * 2,
-      nextMusicTime,
-      musicBeatLength * 0.88,
-      0.008,
-    );
+    const melodyNote = track.melody[beatInProgression % track.melody.length];
+    if (melodyNote >= 0) {
+      scheduleMusicTone(
+        chord[melodyNote] * 2,
+        nextMusicTime,
+        Math.min(track.beatLength * 0.88, timeUntilTrackChange),
+        0.008,
+        track.waveform,
+      );
+    }
+    if (track.pulseEvery && beatsOnCurrentTrack % track.pulseEvery === 0) {
+      scheduleMusicTone(
+        chord[0] / 2,
+        nextMusicTime,
+        Math.min(track.beatLength * 0.5, timeUntilTrackChange),
+        0.008,
+        "sine",
+      );
+    }
     musicBeat += 1;
-    nextMusicTime += musicBeatLength;
+    beatsOnCurrentTrack += 1;
+    nextMusicTime += track.beatLength;
   }
 }
 
@@ -489,12 +624,14 @@ function drawHud() {
   context.fillStyle = "#d4e782";
   context.fillText(String(score).padStart(4, "0"), 24, 103);
 
-  const time = Math.ceil(remaining).toString().padStart(2, "0");
+  const remainingSeconds = Math.ceil(remaining);
+  const timeMinutes = Math.floor(remainingSeconds / 60);
+  const timeSeconds = (remainingSeconds % 60).toString().padStart(2, "0");
   context.textAlign = "center";
   context.fillStyle =
     remaining <= 10 && state === "playing" ? "#f0896d" : "#edf0dc";
   context.font = "500 22px 'DM Mono', monospace";
-  context.fillText(`0:${time}`, WIDTH / 2, 96);
+  context.fillText(`${timeMinutes}:${timeSeconds}`, WIDTH / 2, 96);
   context.textAlign = "left";
 
   context.fillStyle = "#edf0dc";
@@ -539,11 +676,7 @@ pauseButton.addEventListener("click", () => {
 soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundButton.setAttribute("aria-pressed", String(soundEnabled));
-  const label = soundEnabled
-    ? "Turn music and sound effects off"
-    : "Turn on soothing music and sound effects";
-  soundButton.setAttribute("aria-label", label);
-  soundButton.title = label;
+  updateSoundButtonLabel();
   if (soundEnabled && state === "playing") startInstrumental();
   else if (!soundEnabled) stopInstrumental();
 });
