@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2eadc" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Spin Cycle" />
+    <title>Spin Cycle — Night Shift</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="index.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="machine">
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="Spin Cycle home"
+          ><span class="brand-mark" aria-hidden="true">S</span> SPIN CYCLE</a
+        >
+        <div class="shift-label">
+          <span class="status-light"></span> AFTER-HOURS SERVICE
+        </div>
+        <button
+          class="install-button"
+          id="install-button"
+          type="button"
+          aria-label="Install Spin Cycle"
+          title="Install Spin Cycle"
+          hidden
+        >
+          ↓
+        </button>
+        <button
+          class="sound-toggle"
+          id="sound-toggle"
+          type="button"
+          aria-label="Toggle sound"
+          title="Toggle sound"
+        >
+          ♪
+        </button>
+      </header>
+
+      <section class="game-layout" aria-label="Spin Cycle arcade game">
+        <aside class="intro-panel">
+          <p class="eyebrow">NIGHT SHIFT NO. 07 <span>•</span> EST. 2:13 AM</p>
+          <h1>SOCK<br /><span>HAPPENS.</span></h1>
+          <p class="intro-copy">
+            The dryer’s gone feral. Catch the clean socks, dodge the lint, and
+            keep this place running until sunrise.
+          </p>
+          <div class="instructions">
+            <div class="instruction-row">
+              <span class="keycap">←</span><span class="keycap">→</span
+              ><span>Move your basket</span>
+            </div>
+            <div class="instruction-row">
+              <span class="keycap keycap-space">SPACE</span
+              ><span>Start / pause</span>
+            </div>
+          </div>
+          <div class="best-score">
+            <span>PERSONAL BEST</span><strong id="best-score">0000</strong>
+          </div>
+          <div class="tiny-note">
+            CATCH THE SOCKS. AVOID THE FLUFF.<br />PLEASE DO NOT FEED THE DRYER.
+          </div>
+        </aside>
+
+        <div class="play-area">
+          <div class="game-frame">
+            <div class="cabinet-top">
+              <span>WASH / RINSE / REPEAT</span
+              ><span class="cabinet-number">UNIT 07</span>
+            </div>
+            <div class="screen-wrap">
+              <canvas
+                id="game"
+                aria-label="Game: catch falling socks in the laundry basket and avoid lint"
+              ></canvas>
+              <div class="game-overlay" id="game-overlay">
+                <div class="overlay-content" id="overlay-content">
+                  <span class="overlay-stamp">OPEN 24 HOURS</span>
+                  <h2>ONE MORE<br />LOAD?</h2>
+                  <p>Catch the socks. Let the lint go.</p>
+                  <button class="start-button" id="start-button" type="button">
+                    START SHIFT <span aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="machine-controls" aria-hidden="true">
+              <div class="dial"><span></span></div>
+              <div class="machine-readout">
+                <span>SPIN SPEED</span><b>MAX</b>
+              </div>
+              <div class="machine-slots"><i></i><i></i><i></i></div>
+              <div class="machine-bolt"></div>
+            </div>
+            <div class="cabinet-foot">
+              <span>PLEASE REMOVE ITEMS PROMPTLY</span><span>◉ ◉ ◉</span>
+            </div>
+          </div>
+          <div class="touch-controls" aria-label="Touch controls">
+            <button
+              type="button"
+              class="move-button"
+              data-move="left"
+              aria-label="Move basket left"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              class="pause-button"
+              id="pause-button"
+              aria-label="Start game"
+              title="Start game"
+            >
+              ↗
+            </button>
+            <button
+              type="button"
+              class="move-button"
+              data-move="right"
+              aria-label="Move basket right"
+            >
+              →
+            </button>
+            <span>MOVE / PAUSE</span>
+          </div>
+          <div class="status-strip">
+            <span>WASHER 07 <i>● RUNNING</i></span
+            ><span id="status-message">AWAITING OPERATOR</span
+            ><span>LOCAL TIME <b id="clock">02:13</b></span>
+          </div>
+        </div>
+      </section>
+      <dialog
+        class="install-dialog"
+        id="install-dialog"
+        aria-labelledby="install-title"
+      >
+        <form method="dialog">
+          <button class="dialog-close" aria-label="Close install instructions">
+            ×
+          </button>
+        </form>
+        <span class="overlay-stamp">TAKE IT WITH YOU</span>
+        <h2 id="install-title">MAKE IT<br />A HOME GAME.</h2>
+        <p id="install-message">
+          Install Spin Cycle for a full-screen game that works offline.
+        </p>
+        <form method="dialog">
+          <button class="start-button" type="submit">GOT IT</button>
+        </form>
+      </dialog>
+      <footer class="footer">
+        <span>AN UNNECESSARILY STRESSFUL LAUNDRY EXPERIENCE</span
+        ><span>MADE FOR THE NIGHT OWLS <b>✳</b></span>
+      </footer>
+    </main>
+  </body>
+</html>
