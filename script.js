@@ -32,7 +32,19 @@ let elapsed = 0;
 let lastFrame = 0;
 let soundEnabled = false;
 let audioContext;
+let musicGain;
+let musicTimer;
+let nextMusicTime = 0;
+let musicBeat = 0;
 let deferredInstallPrompt;
+
+const musicChords = [
+  [130.81, 164.81, 196, 246.94],
+  [110, 130.81, 164.81, 196],
+  [87.31, 130.81, 174.61, 220],
+  [98, 146.83, 196, 220],
+];
+const musicBeatLength = 60 / 62;
 
 const isIOS =
   /iphone|ipad|ipod/i.test(navigator.userAgent) ||
@@ -106,6 +118,7 @@ function startShift() {
     player.x = WIDTH / 2;
     state = "playing";
   }
+  if (soundEnabled) startInstrumental();
   updateTouchAction();
   statusMessage.textContent = "KEEP IT SPINNING";
   hideOverlay();
@@ -114,6 +127,7 @@ function startShift() {
 function pauseShift() {
   if (state !== "playing") return;
   state = "paused";
+  stopInstrumental();
   updateTouchAction();
   showOverlay(
     "SHIFT PAUSED",
@@ -126,6 +140,7 @@ function pauseShift() {
 
 function endShift(message) {
   state = "over";
+  stopInstrumental();
   updateTouchAction();
   statusMessage.textContent = message;
   showOverlay(
@@ -171,10 +186,21 @@ function burst(x, y, color, count = 10) {
   }
 }
 
-function playTone(frequency, duration = 0.1, type = "sine") {
-  if (!soundEnabled) return;
-  audioContext ||= new AudioContext();
+function getAudioContext() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioContext = new AudioContextClass();
+    musicGain = audioContext.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(audioContext.destination);
+  }
   if (audioContext.state === "suspended") audioContext.resume();
+  return audioContext;
+}
+
+function playTone(frequency, duration = 0.1, type = "sine") {
+  if (!soundEnabled || !getAudioContext()) return;
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
   oscillator.type = type;
@@ -188,6 +214,73 @@ function playTone(frequency, duration = 0.1, type = "sine") {
   gain.connect(audioContext.destination);
   oscillator.start();
   oscillator.stop(audioContext.currentTime + duration);
+}
+
+function scheduleMusicTone(frequency, startTime, duration, volume) {
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  const attack = Math.min(0.5, duration * 0.3);
+  oscillator.type = "sine";
+  oscillator.frequency.value = frequency;
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(volume, startTime + attack);
+  envelope.gain.setValueAtTime(volume, startTime + duration * 0.72);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(musicGain);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.03);
+}
+
+function scheduleInstrumental() {
+  if (!soundEnabled || !audioContext) return;
+  const scheduleUntil = audioContext.currentTime + 0.2;
+  while (nextMusicTime < scheduleUntil) {
+    const beatInProgression = musicBeat % 16;
+    const chordIndex = Math.floor(beatInProgression / 4);
+    const chord = musicChords[chordIndex];
+    if (beatInProgression % 4 === 0) {
+      chord.forEach((frequency, index) => {
+        scheduleMusicTone(
+          frequency,
+          nextMusicTime,
+          musicBeatLength * 4,
+          index === 0 ? 0.009 : 0.006,
+        );
+      });
+    }
+    const melodyNotes = [2, 3, 1, 2];
+    scheduleMusicTone(
+      chord[melodyNotes[beatInProgression % 4]] * 2,
+      nextMusicTime,
+      musicBeatLength * 0.88,
+      0.008,
+    );
+    musicBeat += 1;
+    nextMusicTime += musicBeatLength;
+  }
+}
+
+function startInstrumental() {
+  if (!soundEnabled || !getAudioContext()) return;
+  const now = audioContext.currentTime;
+  musicGain.gain.cancelScheduledValues(now);
+  musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+  musicGain.gain.linearRampToValueAtTime(0.45, now + 1.5);
+  nextMusicTime = now + 0.05;
+  if (!musicTimer) musicTimer = window.setInterval(scheduleInstrumental, 120);
+}
+
+function stopInstrumental() {
+  if (musicTimer) {
+    window.clearInterval(musicTimer);
+    musicTimer = undefined;
+  }
+  if (!audioContext || !musicGain) return;
+  const now = audioContext.currentTime;
+  musicGain.gain.cancelScheduledValues(now);
+  musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+  musicGain.gain.linearRampToValueAtTime(0.0001, now + 0.7);
 }
 
 function update(delta) {
@@ -446,7 +539,13 @@ pauseButton.addEventListener("click", () => {
 soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundButton.setAttribute("aria-pressed", String(soundEnabled));
-  if (soundEnabled) playTone(620, 0.08);
+  const label = soundEnabled
+    ? "Turn music and sound effects off"
+    : "Turn on soothing music and sound effects";
+  soundButton.setAttribute("aria-label", label);
+  soundButton.title = label;
+  if (soundEnabled && state === "playing") startInstrumental();
+  else if (!soundEnabled) stopInstrumental();
 });
 
 window.addEventListener("beforeinstallprompt", (event) => {
